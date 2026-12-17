@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../core/app_theme.dart';
+import '../widgets/huli_ui.dart';
 
 class ReportSuccessScreen extends StatelessWidget {
   const ReportSuccessScreen({super.key});
@@ -13,6 +14,8 @@ class ReportSuccessScreen extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
+              const HuliLogo(size: 90),
+              const SizedBox(height: 24),
               const CircleAvatar(
                 radius: 48,
                 backgroundColor: AppTheme.successColor,
@@ -26,7 +29,7 @@ class ReportSuccessScreen extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               const Text(
-                'Thank you for helping DTI monitor market prices. Your reference number is #HP-2026-9812. We will investigate the reported establishment.',
+                'Thank you for helping monitor fish prices in your market. Your reference number is #HP-2026-9812. We will check the reported fish stall.',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 14, color: AppTheme.textSecondary, height: 1.5),
               ),

@@ -1,16 +1,60 @@
 import 'package:flutter/material.dart';
 import '../core/app_theme.dart';
+import '../core/supabase_service.dart';
+import '../widgets/huli_ui.dart';
 
-class ForgotPasswordScreen extends StatelessWidget {
+class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final emailController = TextEditingController();
+  State<ForgotPasswordScreen> createState() => _ForgotPasswordScreenState();
+}
 
+class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
+  final _emailController = TextEditingController();
+  bool _loading = false;
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _sendResetLink() async {
+    final email = _emailController.text.trim();
+    if (email.isEmpty || !email.contains('@')) {
+      _showMessage('Please enter a valid email address.');
+      return;
+    }
+    setState(() => _loading = true);
+    try {
+      if (SupabaseService.isConfigured) {
+        await SupabaseService.requestPasswordReset(email);
+      }
+      if (!mounted) return;
+      showAppSnack(
+        context,
+        'Password reset instructions sent to your email.',
+        kind: AppSnackKind.success,
+      );
+      Navigator.pop(context);
+    } catch (e) {
+      _showMessage('Failed to send reset link: ${SupabaseService.errorMessage(e)}');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  void _showMessage(String message) {
+    if (!mounted) return;
+    showAppSnack(context, message, kind: AppSnackKind.error);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Reset Password'),
+        title: const HuliAppBarTitle('Reset Password'),
       ),
       body: Padding(
         padding: const EdgeInsets.all(24.0),
@@ -32,7 +76,8 @@ class ForgotPasswordScreen extends StatelessWidget {
             const Text('Email Address', style: TextStyle(fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
             TextField(
-              controller: emailController,
+              controller: _emailController,
+              keyboardType: TextInputType.emailAddress,
               decoration: const InputDecoration(
                 hintText: 'Enter your email',
                 prefixIcon: Icon(Icons.email_outlined),
@@ -40,13 +85,17 @@ class ForgotPasswordScreen extends StatelessWidget {
             ),
             const SizedBox(height: 32),
             ElevatedButton(
-              onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Password reset instructions sent to your email.')),
-                );
-                Navigator.pop(context);
-              },
-              child: const Text('Send Reset Link'),
+              onPressed: _loading ? null : _sendResetLink,
+              child: _loading
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Text('Send Reset Link'),
             ),
           ],
         ),

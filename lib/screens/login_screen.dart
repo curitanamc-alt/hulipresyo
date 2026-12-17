@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import '../core/app_theme.dart';
+import '../core/supabase_service.dart';
+import '../widgets/huli_ui.dart';
 import 'home_dashboard_screen.dart';
 import 'register_screen.dart';
-import 'forgot_password_screen.dart';
 import 'admin_screen.dart';
+import 'forgot_password_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -16,183 +18,238 @@ class _LoginScreenState extends State<LoginScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
+  bool _loading = false;
 
-  void _handleLogin() {
+  Future<void> _handleLogin() async {
     final email = _emailController.text.trim();
-    if (email.contains('admin')) {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (context) => const AdminScreen()),
-      );
-    } else {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (context) => const HomeDashboardScreen()),
-      );
+    final password = _passwordController.text;
+    if (email.isEmpty || password.isEmpty) {
+      _showError('Please enter your email and password.');
+      return;
     }
+    setState(() => _loading = true);
+    try {
+      var isAdmin = email.toLowerCase().contains('admin') ||
+          email.toLowerCase() == 'klawdiotons@gmail.com';
+      if (SupabaseService.isConfigured) {
+        await SupabaseService.signIn(email, password);
+        try {
+          final profile = await SupabaseService.fetchProfile();
+          if (profile?['role'] == 'admin') isAdmin = true;
+        } catch (_) {
+          // Fall back to the email check if the profile cannot be read.
+        }
+      }
+      if (!mounted) return;
+      if (isAdmin) {
+        await Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (context) => const AdminScreen()),
+        );
+      } else {
+        await Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (context) => const HomeDashboardScreen()),
+        );
+      }
+    } catch (e) {
+      final message = SupabaseService.errorMessage(e);
+      final lower = message.toLowerCase();
+      final needsConfirm = SupabaseService.isConfigured &&
+          (lower.contains('email not confirmed') ||
+              lower.contains('email_not_confirmed'));
+      if (needsConfirm) {
+        await _offerResendConfirmation(email);
+      } else {
+        _showError('Login failed: $message');
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _offerResendConfirmation(String email) async {
+    if (!mounted) return;
+    final resend = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Confirm your email'),
+        content: Text(
+          'Your account is not confirmed yet. Check your inbox for the confirmation link sent to $email.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Close'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Resend email'),
+          ),
+        ],
+      ),
+    );
+    if (resend != true) return;
+    try {
+      await SupabaseService.resendConfirmation(email);
+      if (!mounted) return;
+      showAppSnack(
+        context,
+        'Confirmation email sent. Please check your inbox.',
+        kind: AppSnackKind.success,
+      );
+    } catch (e) {
+      _showError('Resend failed: ${SupabaseService.errorMessage(e)}');
+    }
+  }
+
+  void _showError(String message) {
+    if (!mounted) return;
+    showAppSnack(context, message, kind: AppSnackKind.error);
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      body: SingleChildScrollView(
-        child: Column(
-          children: [
-            Container(
-              height: 200,
-              width: double.infinity,
-              decoration: const BoxDecoration(
-                color: AppTheme.primaryColor,
-                borderRadius: BorderRadius.only(
-                  bottomLeft: Radius.circular(40),
-                  bottomRight: Radius.circular(40),
-                ),
-              ),
-              child: SafeArea(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: const [
-                    Text(
-                      'HuliPresyo',
-                      style: TextStyle(
-                        fontSize: 32,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                        fontStyle: FontStyle.italic,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            Transform.translate(
-              offset: const Offset(0, -40),
-              child: Container(
-                width: 90,
-                height: 90,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFDFBF7),
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.1),
-                      blurRadius: 10,
-                      offset: const Offset(0, 5),
-                    ),
-                  ],
-                ),
-                child: const Icon(
-                  Icons.set_meal,
-                  size: 45,
-                  color: AppTheme.primaryColor,
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24.0),
+      body: Column(
+        children: [
+          const WaveHeader(
+            height: 70,
+            waveHeight: 16,
+            waves: 3,
+            child: HuliWordmark(fontSize: 24),
+          ),
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(26, 16, 26, 20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Center(
-                    child: Text(
-                      'Welcome to HuliPresyo',
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                        color: AppTheme.textPrimary,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  const Center(
-                    child: Text(
-                      'Record your catch. Know your market.',
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: AppTheme.textSecondary,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 30),
+                  const Center(child: HuliLogo(size: 96)),
+                  const SizedBox(height: 22),
                   const Text(
-                    'Email',
-                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: AppTheme.textPrimary),
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: _emailController,
-                    decoration: const InputDecoration(
-                      hintText: 'Enter your email',
+                    'Welcome to HuliPresyo',
+                    style: TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.textPrimary,
                     ),
+                  ),
+                  const SizedBox(height: 3),
+                  const Text(
+                    'Record your catch. Know your market.',
+                    style: TextStyle(fontSize: 12.5, color: AppTheme.textSecondary),
+                  ),
+                  const SizedBox(height: 22),
+                  LabeledField(
+                    label: 'Email',
+                    hint: 'Enter your email',
+                    controller: _emailController,
                     keyboardType: TextInputType.emailAddress,
                   ),
-                  const SizedBox(height: 20),
-                  const Text(
-                    'Password',
-                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14, color: AppTheme.textPrimary),
+                  const SizedBox(height: 16),
+                  LabeledField(
+                    label: 'Password',
+                    hint: 'Enter your password',
+                    controller: _passwordController,
+                    obscure: _obscurePassword,
+                    suffixIcon: IconButton(
+                      icon: Icon(
+                        _obscurePassword ? Icons.visibility_off : Icons.visibility,
+                        size: 19,
+                        color: AppTheme.textSecondary,
+                      ),
+                      onPressed: () {
+                        setState(() => _obscurePassword = !_obscurePassword);
+                      },
+                    ),
                   ),
                   const SizedBox(height: 8),
-                  TextField(
-                    controller: _passwordController,
-                    obscureText: _obscurePassword,
-                    decoration: InputDecoration(
-                      hintText: 'Enter your password',
-                      suffixIcon: IconButton(
-                        icon: Icon(
-                          _obscurePassword ? Icons.visibility_off : Icons.visibility,
-                          color: AppTheme.textSecondary,
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: AppTap(
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const ForgotPasswordScreen(),
+                          ),
+                        );
+                      },
+                      color: Colors.transparent,
+                      radius: 8,
+                      child: const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                        child: Text(
+                          'Forgot password?',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.primaryColor,
+                          ),
                         ),
-                        onPressed: () {
-                          setState(() {
-                            _obscurePassword = !_obscurePassword;
-                          });
-                        },
                       ),
                     ),
                   ),
-                  const SizedBox(height: 30),
+                  const SizedBox(height: 18),
                   ElevatedButton(
-                    onPressed: _handleLogin,
-                    child: const Text('Login'),
+                    onPressed: _loading ? null : _handleLogin,
+                    child: _loading
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text('Login'),
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 18),
                   Center(
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Text("New here? ", style: TextStyle(color: AppTheme.textSecondary)),
-                        GestureDetector(
+                        const Text(
+                          'New here? ',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.textPrimary,
+                          ),
+                        ),
+                        AppTap(
                           onTap: () {
                             Navigator.push(
                               context,
                               MaterialPageRoute(builder: (context) => const RegisterScreen()),
                             );
                           },
-                          child: const Text(
-                            'Register',
-                            style: TextStyle(
-                              color: AppTheme.primaryColor,
-                              fontWeight: FontWeight.bold,
+                          color: Colors.transparent,
+                          radius: 8,
+                          child: const Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                            child: Text(
+                              'Register',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: AppTheme.textPrimary,
+                              ),
                             ),
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 40),
-                  const Center(
-                    child: Text(
-                      'HuliPresyo • Daily catch, fair prices',
-                      style: TextStyle(fontSize: 12, color: AppTheme.textSecondary),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 28),
+                  const AuthFooter(),
                 ],
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

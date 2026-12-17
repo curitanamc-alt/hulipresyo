@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../core/app_theme.dart';
+import '../widgets/huli_ui.dart';
 import 'login_screen.dart';
 
 class OtpVerificationScreen extends StatefulWidget {
@@ -15,7 +16,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('OTP Verification')),
+      appBar: AppBar(title: const HuliAppBarTitle('OTP Verification')),
       body: Padding(
         padding: const EdgeInsets.all(24.0),
         child: Column(
@@ -46,8 +47,10 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
             const SizedBox(height: 32),
             ElevatedButton(
               onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('OTP Verified Successfully!')),
+                showAppSnack(
+                  context,
+                  'OTP Verified Successfully!',
+                  kind: AppSnackKind.success,
                 );
                 Navigator.pushAndRemoveUntil(
                   context,

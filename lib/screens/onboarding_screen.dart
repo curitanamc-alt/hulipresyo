@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../core/app_theme.dart';
+import '../widgets/huli_ui.dart';
 import 'login_screen.dart';
 
 class OnboardingScreen extends StatelessWidget {
@@ -15,16 +16,16 @@ class OnboardingScreen extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.security, size: 100, color: AppTheme.primaryColor),
+              const HuliLogo(size: 130),
               const SizedBox(height: 32),
               const Text(
-                'Bantay Presyo Mo, Sagot Ko!',
+                'HuliPresyo: Fish Catch & Fair Prices!',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: AppTheme.textPrimary),
               ),
               const SizedBox(height: 16),
               const Text(
-                'Monitor standard retail prices, check daily market commodities, and report price violators instantly to DTI.',
+                'Log your daily fish catch, check fish prices per kilo, and report unfair fish pricing in your market.',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 14, color: AppTheme.textSecondary, height: 1.5),
               ),

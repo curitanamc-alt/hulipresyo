@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../core/app_theme.dart';
+import '../core/supabase_service.dart';
+import '../widgets/huli_ui.dart';
 
 class ReportViolationScreen extends StatefulWidget {
   const ReportViolationScreen({super.key});
@@ -14,12 +16,125 @@ class _ReportViolationScreenState extends State<ReportViolationScreen> {
   final _itemController = TextEditingController();
   final _priceController = TextEditingController();
   String _violationType = 'Overpricing';
+  bool _submitting = false;
+
+  Future<void> _submitReport() async {
+    final store = _storeController.text.trim();
+    final location = _locationController.text.trim();
+    final item = _itemController.text.trim();
+    if (store.isEmpty || item.isEmpty) {
+      _showMessage('Please enter the store name and fish item.');
+      return;
+    }
+    final price = double.tryParse(
+      _priceController.text.trim().replaceAll(',', '.'),
+    );
+    final now = DateTime.now();
+    final referenceNo =
+        '#HP-${now.year}-${(now.millisecondsSinceEpoch % 9000) + 1000}';
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Preview Report'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _previewRow('Store', store),
+              _previewRow('Location', location.isEmpty ? '—' : location),
+              _previewRow('Item', item),
+              _previewRow('Violation', _violationType),
+              _previewRow(
+                'Observed price',
+                price == null ? '—' : '₱${price.toStringAsFixed(2)}',
+              ),
+              _previewRow('Reference', referenceNo),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Edit'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Submit'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    setState(() => _submitting = true);
+    try {
+      if (SupabaseService.isConfigured) {
+        await SupabaseService.insertReport(
+          storeName: store,
+          location: location,
+          item: item,
+          violationType: _violationType,
+          observedPrice: price,
+          referenceNo: referenceNo,
+        );
+      }
+      if (!mounted) return;
+      showAppSnack(
+        context,
+        'Fish price report submitted successfully! Ref: $referenceNo',
+        kind: AppSnackKind.success,
+      );
+      _storeController.clear();
+      _locationController.clear();
+      _itemController.clear();
+      _priceController.clear();
+    } catch (e) {
+      _showMessage('Submit failed: ${SupabaseService.errorMessage(e)}');
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  Widget _previewRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
+              color: AppTheme.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w600,
+              color: AppTheme.textPrimary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showMessage(String message) {
+    if (!mounted) return;
+    showAppSnack(context, message, kind: AppSnackKind.error);
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Report Violation'),
+        title: const HuliAppBarTitle('Report Violation'),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24.0),
@@ -32,7 +147,7 @@ class _ReportViolationScreenState extends State<ReportViolationScreen> {
             ),
             const SizedBox(height: 8),
             const Text(
-              'Help DTI monitor unreasonable price hikes and hoarding.',
+              'Help monitor unfair fish prices and hoarding.',
               style: TextStyle(fontSize: 14, color: AppTheme.textSecondary),
             ),
             const SizedBox(height: 24),
@@ -44,9 +159,9 @@ class _ReportViolationScreenState extends State<ReportViolationScreen> {
             const SizedBox(height: 8),
             TextField(controller: _locationController, decoration: const InputDecoration(hintText: 'e.g. Quezon City Public Market')),
             const SizedBox(height: 16),
-            const Text('Commodity Item', style: TextStyle(fontWeight: FontWeight.w600)),
+            const Text('Fish / Seafood Item', style: TextStyle(fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
-            TextField(controller: _itemController, decoration: const InputDecoration(hintText: 'e.g. Sugar 1kg')),
+            TextField(controller: _itemController, decoration: const InputDecoration(hintText: 'e.g. Bangus 1kg')),
             const SizedBox(height: 16),
             const Text('Violation Type', style: TextStyle(fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
@@ -65,27 +180,31 @@ class _ReportViolationScreenState extends State<ReportViolationScreen> {
             const SizedBox(height: 16),
             const Text('Observed Price (₱)', style: TextStyle(fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
-            TextField(controller: _priceController, keyboardType: TextInputType.number, decoration: const InputDecoration(hintText: 'e.g. 95.00')),
+            TextField(controller: _priceController, keyboardType: TextInputType.number, decoration: const InputDecoration(hintText: 'e.g. 210.00')),
             const SizedBox(height: 24),
             OutlinedButton.icon(
               onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Photo attached.')));
+                showAppSnack(
+                  context,
+                  'Photo attachment is not available yet.',
+                );
               },
               icon: const Icon(Icons.camera_alt),
               label: const Text('Attach Receipt / Proof Photo'),
             ),
             const SizedBox(height: 32),
             ElevatedButton(
-              onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Violation report submitted successfully! Ref: #HP-2026-9812')),
-                );
-                _storeController.clear();
-                _locationController.clear();
-                _itemController.clear();
-                _priceController.clear();
-              },
-              child: const Text('Submit Report'),
+              onPressed: _submitting ? null : _submitReport,
+              child: _submitting
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Text('Submit Report'),
             ),
           ],
         ),
