@@ -40,7 +40,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen> {
         selectedIndex: _currentIndex,
         items: [
           AppNavItem(
-            icon: Icons.home_rounded,
+            icon: Icons.home_outlined,
             label: 'Home',
             onTap: () => setState(() => _currentIndex = 0),
           ),

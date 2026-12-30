@@ -47,6 +47,7 @@ create table if not exists public.reports (
   observed_price numeric(10, 2),
   reference_no text not null,
   status text not null default 'Pending',
+  image_url text,
   created_at timestamptz not null default now()
 );
 
@@ -54,8 +55,10 @@ create table if not exists public.reports (
 alter table public.reports add column if not exists reporter_name text;
 
 -- For projects created before image_url was added.
+alter table public.reports add column if not exists image_url text;
+
+-- For projects created before image_url was added.
 alter table public.fish_species add column if not exists image_url text;
-alter table public.fish_submissions add column if not exists image_url text;
 
 -- One profile per auth user. Passwords stay hashed in auth.users (Supabase Auth).
 create table if not exists public.profiles (
@@ -89,9 +92,13 @@ create table if not exists public.fish_submissions (
   price_min numeric(10, 2),
   price_max numeric(10, 2),
   description text,
+  image_url text,
   status text not null default 'Pending' check (status in ('Pending', 'Approved', 'Rejected')),
   created_at timestamptz not null default now()
 );
+
+-- For projects created before image_url was added.
+alter table public.fish_submissions add column if not exists image_url text;
 
 -- Fish species a user watches for price updates.
 create table if not exists public.price_alerts (
@@ -364,3 +371,19 @@ create policy "Admins update fish images"
     bucket_id = 'fish-images'
     and public.is_admin_email(auth.jwt() ->> 'email')
   );
+
+-- Public bucket for report proof photos.
+insert into storage.buckets (id, name, public)
+values ('report-images', 'report-images', true)
+on conflict (id) do nothing;
+
+drop policy if exists "Report images are public" on storage.objects;
+create policy "Report images are public"
+  on storage.objects for select
+  using (bucket_id = 'report-images');
+
+drop policy if exists "Users upload report images" on storage.objects;
+create policy "Users upload report images"
+  on storage.objects for insert
+  to authenticated
+  with check (bucket_id = 'report-images');

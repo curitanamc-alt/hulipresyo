@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/app_theme.dart';
+import 'core/language.dart';
 import 'core/supabase_config.dart';
 import 'screens/splash_screen.dart';
 
@@ -14,7 +15,12 @@ void main() async {
     );
   }
 
-  runApp(const HuliPresyoApp());
+  runApp(
+    LanguageScope(
+      controller: LanguageController(),
+      child: const HuliPresyoApp(),
+    ),
+  );
 }
 
 class HuliPresyoApp extends StatelessWidget {

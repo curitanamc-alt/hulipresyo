@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import '../core/app_theme.dart';
 import '../core/supabase_service.dart';
 import '../widgets/huli_ui.dart';
+import '../core/language.dart';
+import 'add_fish_screen.dart';
 import 'earnings_estimator_screen.dart';
 
 class _Fish {
@@ -181,7 +183,7 @@ class _FishDirectoryScreenState extends State<FishDirectoryScreen> {
 
     return Column(
       children: [
-        const WaveHeader(
+        WaveHeader(
           height: 70,
           waveHeight: 15,
           waves: 3,
@@ -191,7 +193,7 @@ class _FishDirectoryScreenState extends State<FishDirectoryScreen> {
               HuliLogo(size: 32),
               SizedBox(width: 10),
               Text(
-                'Fish Inventory',
+                tr(context, 'Fish Inventory'),
                 style: TextStyle(
                   fontSize: 21,
                   fontWeight: FontWeight.w700,
@@ -220,7 +222,7 @@ class _FishDirectoryScreenState extends State<FishDirectoryScreen> {
                   onChanged: (v) => setState(() => _query = v),
                   style: const TextStyle(fontSize: 13),
                   decoration: InputDecoration(
-                    hintText: 'Search fish species...',
+                    hintText: tr(context, 'Search fish species...'),
                     contentPadding: const EdgeInsets.symmetric(
                       horizontal: 18,
                       vertical: 13,
@@ -266,7 +268,7 @@ class _FishDirectoryScreenState extends State<FishDirectoryScreen> {
                               else
                                 const SizedBox(width: 16),
                               const SizedBox(width: 8),
-                              Text(c),
+                              Text(c == 'All' ? tr(context, 'All') : c),
                             ],
                           ),
                         ),
@@ -289,8 +291,8 @@ class _FishDirectoryScreenState extends State<FishDirectoryScreen> {
                             color: AppTheme.textPrimary,
                           ),
                           const SizedBox(width: 8),
-                          Text(
-                            _selected,
+                                                      Text(
+                            _selected == 'All' ? tr(context, 'All') : _selected,
                             style: const TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w600,
@@ -308,9 +310,26 @@ class _FishDirectoryScreenState extends State<FishDirectoryScreen> {
                     ),
                   ),
                 ),
+                const SizedBox(height: 14),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: () async {
+                      final added = await Navigator.push<bool>(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const AddFishScreen(),
+                        ),
+                      );
+                      if (added == true) await _loadFromSupabase();
+                    },
+                    icon: const Icon(Icons.add, size: 19),
+                    label: Text(tr(context, 'Add a Fish')),
+                  ),
+                ),
                 const SizedBox(height: 20),
                 Text(
-                  '${visible.length} fish species',
+                  '${visible.length} ${tr(context, 'fish species')}',
                   style: const TextStyle(
                     fontSize: 10.5,
                     fontWeight: FontWeight.w600,
@@ -325,8 +344,8 @@ class _FishDirectoryScreenState extends State<FishDirectoryScreen> {
                     child: Center(
                       child: Text(
                         q.isEmpty && _selected == 'All'
-                            ? 'No fish species yet.'
-                            : 'No fish found.',
+                            ? tr(context, 'No fish species yet.')
+                            : tr(context, 'No fish found.'),
                         style: const TextStyle(
                           fontSize: 12,
                           color: AppTheme.textSecondary,
@@ -418,8 +437,8 @@ class _FishCard extends StatelessWidget {
                         color: AppTheme.primaryColor,
                       ),
                     ),
-                    const Text(
-                      'per kg',
+                    Text(
+                      tr(context, 'per kg'),
                       style: TextStyle(
                         fontSize: 9.5,
                         color: AppTheme.textSecondary,
@@ -458,11 +477,11 @@ class _FishCard extends StatelessWidget {
               ),
             ],
             const SizedBox(height: 10),
-            const Row(
+            Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'Tap to view info',
+                  tr(context, 'Tap to view info'),
                   style: TextStyle(
                     fontSize: 10.5,
                     fontWeight: FontWeight.w600,
@@ -615,8 +634,8 @@ class _FishInfoSheet extends StatelessWidget {
                       size: 22,
                     ),
                     const SizedBox(width: 10),
-                    const Text(
-                      'Admin SRP',
+                    Text(
+                      tr(context, 'Admin SRP'),
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -651,8 +670,8 @@ class _FishInfoSheet extends StatelessWidget {
                       size: 22,
                     ),
                     const SizedBox(width: 10),
-                    const Text(
-                      'Current average',
+                    Text(
+                      tr(context, 'Current average'),
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -661,8 +680,8 @@ class _FishInfoSheet extends StatelessWidget {
                     ),
                     const Spacer(),
                     if (averagePrice == null)
-                      const Text(
-                        'No price data',
+                      Text(
+                        tr(context, 'No price data'),
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
@@ -698,7 +717,7 @@ class _FishInfoSheet extends StatelessWidget {
                   Expanded(
                     child: _InfoTile(
                       icon: Icons.water_rounded,
-                      label: 'Habitat',
+                      label: tr(context, 'Habitat'),
                       value: fish.habitat,
                     ),
                   ),
@@ -706,15 +725,15 @@ class _FishInfoSheet extends StatelessWidget {
                   Expanded(
                     child: _InfoTile(
                       icon: Icons.calendar_month_outlined,
-                      label: 'Peak season',
+                      label: tr(context, 'Peak season'),
                       value: fish.season,
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 16),
-              const Text(
-                'About this fish',
+              Text(
+                tr(context, 'About this fish'),
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
@@ -723,7 +742,7 @@ class _FishInfoSheet extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                fish.note.isEmpty ? 'No description available.' : fish.note,
+                fish.note.isEmpty ? tr(context, 'No description available.') : fish.note,
                 style: const TextStyle(
                   fontSize: 12,
                   height: 1.5,
@@ -750,7 +769,7 @@ class _FishInfoSheet extends StatelessWidget {
                         Icons.notifications_active_outlined,
                         size: 17,
                       ),
-                      label: const Text('Set Price Alert'),
+                      label: Text(tr(context, 'Set Price Alert')),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -768,7 +787,7 @@ class _FishInfoSheet extends StatelessWidget {
                         ),
                       ),
                       icon: const Icon(Icons.calculate_outlined, size: 17),
-                      label: const Text('Estimate Earnings'),
+                      label: Text(tr(context, 'Estimate Earnings')),
                     ),
                   ),
                 ],
@@ -778,7 +797,7 @@ class _FishInfoSheet extends StatelessWidget {
                 width: double.infinity,
                 child: ElevatedButton(
                   onPressed: () => Navigator.pop(context),
-                  child: const Text('Close'),
+                  child: Text(tr(context, 'Close')),
                 ),
               ),
             ],

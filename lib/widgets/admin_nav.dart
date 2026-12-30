@@ -50,7 +50,7 @@ class AdminBottomNav extends StatelessWidget {
           },
         ),
         AppNavItem(
-          icon: Icons.bar_chart_rounded,
+          icon: Icons.bar_chart_outlined,
           label: 'Stats',
           onTap: () {
             if (selectedIndex != 4) _go(context, const AdminAnalyticsScreen());

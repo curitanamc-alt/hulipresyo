@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../core/app_theme.dart';
+import '../core/language.dart';
 import '../core/supabase_service.dart';
 import '../widgets/huli_ui.dart';
 import 'add_fish_screen.dart';
@@ -293,6 +294,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           );
                         },
                       ),
+                      const Divider(height: 1),
+                      AnimatedBuilder(
+                        animation: LanguageScope.of(context),
+                        builder: (context, _) {
+                          final controller = LanguageScope.of(context);
+                          final isTagalog = controller.language == AppLanguage.tl;
+                          return ListTile(
+                            leading: const Icon(Icons.language),
+                            title: Text(tr(context, 'Language')),
+                            trailing: Switch(
+                              value: isTagalog,
+                              onChanged: (_) => controller.toggle(),
+                            ),
+                            subtitle: Text(
+                              isTagalog ? 'Tagalog' : 'English',
+                              style: const TextStyle(fontSize: 11),
+                            ),
+                          );
+                        },
+                      ),
                     ],
                   ),
                 ),
@@ -302,6 +323,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     backgroundColor: AppTheme.errorColor,
                   ),
                   onPressed: () async {
+                    final confirmed = await showDialog<bool>(
+                      context: context,
+                      builder: (dialogContext) => AlertDialog(
+                        title: const Text('Log out'),
+                        content: const Text(
+                          'Are you sure you want to log out of your account?',
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(dialogContext, false),
+                            child: const Text('Cancel'),
+                          ),
+                          ElevatedButton(
+                            onPressed: () => Navigator.pop(dialogContext, true),
+                            child: const Text('Log out'),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (confirmed != true) return;
                     await SupabaseService.signOut();
                     if (!context.mounted) return;
                     Navigator.pushAndRemoveUntil(
@@ -310,7 +351,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       (route) => false,
                     );
                   },
-                  icon: const Icon(Icons.logout),
+                  icon: const Icon(Icons.logout_rounded),
                   label: const Text('Log Out'),
                 ),
               ],

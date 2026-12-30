@@ -94,6 +94,24 @@ class _PriceAlertsScreenState extends State<PriceAlertsScreen> {
 
   Future<void> _removeAlert(String species) async {
     if (_working) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Remove price alert'),
+        content: Text('Remove the price alert for $species?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
     setState(() => _working = true);
     try {
       if (SupabaseService.isConfigured) {

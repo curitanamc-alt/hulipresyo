@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import '../core/app_theme.dart';
 import '../core/supabase_service.dart';
 import '../widgets/huli_ui.dart';
@@ -18,6 +21,9 @@ class _AddFishScreenState extends State<AddFishScreen> {
   final _descriptionController = TextEditingController();
   bool _submitting = false;
 
+  Uint8List? _photoBytes;
+  String? _photoName;
+
   @override
   void dispose() {
     _nameController.dispose();
@@ -26,6 +32,18 @@ class _AddFishScreenState extends State<AddFishScreen> {
     _maxController.dispose();
     _descriptionController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickPhoto() async {
+    final picker = ImagePicker();
+    final file = await picker.pickImage(source: ImageSource.gallery, imageQuality: 80);
+    if (file == null) return;
+    final bytes = await file.readAsBytes();
+    if (!mounted) return;
+    setState(() {
+      _photoBytes = bytes;
+      _photoName = file.name;
+    });
   }
 
   Future<void> _submit() async {
@@ -44,14 +62,38 @@ class _AddFishScreenState extends State<AddFishScreen> {
       _showMessage('Connect Supabase to submit a fish.');
       return;
     }
+
+    // Constraint: do not allow adding a fish that already exists in the system.
+    try {
+      final existing = await SupabaseService.fetchFishSpecies();
+      final lower = name.toLowerCase();
+      final alreadyExists = existing.any(
+        (row) => ((row['name'] as String?)?.trim().toLowerCase() ?? '') == lower,
+      );
+      if (alreadyExists) {
+        _showMessage('This fish already exists in the system. Try a different name.');
+        return;
+      }
+    } catch (_) {
+      // If the check fails, continue and let the server decide.
+    }
+
     setState(() => _submitting = true);
     try {
+      String? imageUrl;
+      if (_photoBytes != null) {
+        imageUrl = await SupabaseService.uploadFishSubmissionImage(
+          _photoBytes!,
+          _photoName ?? 'fish.jpg',
+        );
+      }
       await SupabaseService.insertFishSubmission(
         name: name,
         englishName: _englishController.text.trim(),
         priceMin: priceMin,
         priceMax: priceMax,
         description: _descriptionController.text.trim(),
+        imageUrl: imageUrl,
       );
       if (!mounted) return;
       showAppSnack(
@@ -147,6 +189,39 @@ class _AddFishScreenState extends State<AddFishScreen> {
               maxLines: 3,
               decoration: const InputDecoration(hintText: 'Short description'),
             ),
+            const SizedBox(height: 14),
+            const Text('Photo', style: TextStyle(fontWeight: FontWeight.w600)),
+            const SizedBox(height: 8),
+            if (_photoBytes != null) ...[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.memory(
+                  _photoBytes!,
+                  height: 140,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
+            OutlinedButton.icon(
+              onPressed: _pickPhoto,
+              icon: const Icon(Icons.photo),
+              label: Text(
+                _photoBytes == null ? 'Pick picture' : 'Change picture',
+              ),
+            ),
+            if (_photoBytes != null) ...[
+              const SizedBox(height: 8),
+              TextButton.icon(
+                onPressed: () => setState(() {
+                  _photoBytes = null;
+                  _photoName = null;
+                }),
+                icon: const Icon(Icons.delete_outline),
+                label: const Text('Remove Photo'),
+              ),
+            ],
             const SizedBox(height: 24),
             ElevatedButton(
               onPressed: _submitting ? null : _submit,

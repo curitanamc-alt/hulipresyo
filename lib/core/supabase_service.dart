@@ -201,7 +201,8 @@ class SupabaseService {
   }
 
   static Future<String> uploadFishImage(List<int> bytes, String fileName) async {
-    final path = 'fish/${DateTime.now().millisecondsSinceEpoch}_$fileName';
+    final safeName = fileName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+    final path = 'fish/${DateTime.now().millisecondsSinceEpoch}_$safeName';
     await client.storage.from('fish-images').uploadBinary(path, Uint8List.fromList(bytes));
     return client.storage.from('fish-images').getPublicUrl(path);
   }
@@ -246,6 +247,7 @@ class SupabaseService {
     required String violationType,
     num? observedPrice,
     required String referenceNo,
+    String? imageUrl,
   }) async {
     final user = currentUser;
     await client.from('reports').insert({
@@ -258,7 +260,15 @@ class SupabaseService {
       'observed_price': observedPrice,
       'reference_no': referenceNo,
       'status': 'Pending',
+      'image_url': imageUrl,
     });
+  }
+
+  static Future<String> uploadReportImage(List<int> bytes, String fileName) async {
+    final safeName = fileName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+    final path = 'reports/${DateTime.now().millisecondsSinceEpoch}_$safeName';
+    await client.storage.from('report-images').uploadBinary(path, Uint8List.fromList(bytes));
+    return client.storage.from('report-images').getPublicUrl(path);
   }
 
   static Future<List<Map<String, dynamic>>> fetchMyReports() async {
@@ -300,6 +310,7 @@ class SupabaseService {
     double? priceMin,
     double? priceMax,
     String? description,
+    String? imageUrl,
   }) async {
     final user = currentUser;
     await client.from('fish_submissions').insert({
@@ -310,8 +321,22 @@ class SupabaseService {
       'price_min': priceMin,
       'price_max': priceMax,
       'description': description,
+      'image_url': imageUrl,
       'status': 'Pending',
     });
+  }
+
+  static Future<String> uploadFishSubmissionImage(
+    List<int> bytes,
+    String fileName,
+  ) async {
+    final safeName = fileName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+    final path = 'fish-submissions/${DateTime.now().millisecondsSinceEpoch}_$safeName';
+    await client.storage.from('report-images').uploadBinary(
+      path,
+      Uint8List.fromList(bytes),
+    );
+    return client.storage.from('report-images').getPublicUrl(path);
   }
 
   static Future<List<Map<String, dynamic>>> fetchMySubmissions() async {
@@ -346,6 +371,7 @@ class SupabaseService {
         'price_min': submission['price_min'],
         'price_max': submission['price_max'],
         'description': submission['description'],
+        'image_url': submission['image_url'],
       }, onConflict: 'name');
     }
     await client

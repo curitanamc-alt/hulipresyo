@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import '../core/app_theme.dart';
 import '../core/supabase_service.dart';
 import '../widgets/huli_ui.dart';
@@ -15,8 +18,10 @@ class _ReportViolationScreenState extends State<ReportViolationScreen> {
   final _locationController = TextEditingController();
   final _itemController = TextEditingController();
   final _priceController = TextEditingController();
-  String _violationType = 'Overpricing';
+    String _violationType = 'Overpricing';
   bool _submitting = false;
+  Uint8List? _photoBytes;
+  String? _photoName;
 
   Future<void> _submitReport() async {
     final store = _storeController.text.trim();
@@ -70,6 +75,13 @@ class _ReportViolationScreenState extends State<ReportViolationScreen> {
 
     setState(() => _submitting = true);
     try {
+      String? photoUrl;
+      if (_photoBytes != null && SupabaseService.isConfigured) {
+        photoUrl = await SupabaseService.uploadReportImage(
+          _photoBytes!,
+          _photoName ?? 'receipt.jpg',
+        );
+      }
       if (SupabaseService.isConfigured) {
         await SupabaseService.insertReport(
           storeName: store,
@@ -78,6 +90,7 @@ class _ReportViolationScreenState extends State<ReportViolationScreen> {
           violationType: _violationType,
           observedPrice: price,
           referenceNo: referenceNo,
+          imageUrl: photoUrl,
         );
       }
       if (!mounted) return;
@@ -125,10 +138,22 @@ class _ReportViolationScreenState extends State<ReportViolationScreen> {
     );
   }
 
+    Future<void> _pickPhoto() async {
+    final picker = ImagePicker();
+    final file = await picker.pickImage(source: ImageSource.gallery, imageQuality: 80);
+    if (file == null) return;
+    final bytes = await file.readAsBytes();
+    if (!mounted) return;
+    setState(() {
+      _photoBytes = bytes;
+      _photoName = file.name;
+    });
+  }
+
   void _showMessage(String message) {
     if (!mounted) return;
     showAppSnack(context, message, kind: AppSnackKind.error);
-  }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -182,16 +207,38 @@ class _ReportViolationScreenState extends State<ReportViolationScreen> {
             const SizedBox(height: 8),
             TextField(controller: _priceController, keyboardType: TextInputType.number, decoration: const InputDecoration(hintText: 'e.g. 210.00')),
             const SizedBox(height: 24),
+                        if (_photoBytes != null) ...[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.memory(
+                  _photoBytes!,
+                  height: 140,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
             OutlinedButton.icon(
-              onPressed: () {
-                showAppSnack(
-                  context,
-                  'Photo attachment is not available yet.',
-                );
-              },
+              onPressed: _pickPhoto,
               icon: const Icon(Icons.camera_alt),
-              label: const Text('Attach Receipt / Proof Photo'),
+              label: Text(
+                _photoBytes == null
+                    ? 'Attach Receipt / Proof Photo'
+                    : 'Change Photo',
+              ),
             ),
+            if (_photoBytes != null) ...[
+              const SizedBox(height: 8),
+              TextButton.icon(
+                onPressed: () => setState(() {
+                  _photoBytes = null;
+                  _photoName = null;
+                }),
+                icon: const Icon(Icons.delete_outline),
+                label: const Text('Remove Photo'),
+              ),
+            ],
             const SizedBox(height: 32),
             ElevatedButton(
               onPressed: _submitting ? null : _submitReport,

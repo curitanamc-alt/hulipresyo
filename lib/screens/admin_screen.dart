@@ -61,6 +61,26 @@ class _AdminScreenState extends State<AdminScreen> {
                     constraints: const BoxConstraints(),
                     icon: const Icon(Icons.logout_rounded, color: Colors.white, size: 21),
                     onPressed: () async {
+                      final confirmed = await showDialog<bool>(
+                        context: context,
+                        builder: (dialogContext) => AlertDialog(
+                          title: const Text('Log out'),
+                          content: const Text(
+                            'Are you sure you want to log out of your admin account?',
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(dialogContext, false),
+                              child: const Text('Cancel'),
+                            ),
+                            ElevatedButton(
+                              onPressed: () => Navigator.pop(dialogContext, true),
+                              child: const Text('Log out'),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (confirmed != true) return;
                       await SupabaseService.signOut();
                       if (!context.mounted) return;
                       Navigator.pushAndRemoveUntil(
@@ -1097,6 +1117,7 @@ class _FishSrpDialogState extends State<_FishSrpDialog> {
                 final file = await picker.pickImage(source: ImageSource.gallery, imageQuality: 80);
                 if (file == null) return;
                 final bytes = await file.readAsBytes();
+                if (!mounted) return;
                 setState(() {
                   pickedBytes = bytes;
                   pickedFileName = file.name;

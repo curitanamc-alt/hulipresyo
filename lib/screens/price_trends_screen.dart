@@ -329,7 +329,7 @@ class _PriceTrendsScreenState extends State<PriceTrendsScreen> {
               ),
               child: ListTile(
                 leading: const Icon(
-                  Icons.insights_rounded,
+                  Icons.trending_up,
                   color: AppTheme.primaryColor,
                 ),
                 title: Text(
